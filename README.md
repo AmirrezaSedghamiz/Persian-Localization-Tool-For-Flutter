@@ -1,139 +1,26 @@
-# Persian Localization Tool for Flutter 🇮🇷
+# Persian Localization Tool for Flutter
 
-An intelligent, AST-powered localization and Persian string extraction engine for Dart and Flutter projects.
+A Dart static AST and data-flow analysis CLI and library built on `package:analyzer` to automate extracting hardcoded Persian UI strings from Flutter codebases, generating `.arb` localization files, and rewriting Dart source files to use `AppLocalizations`.
 
-Unlike conventional localization tools that rely on fragile hardcoded widget lists and parameter names, this tool dynamically analyzes your project's Abstract Syntax Tree (AST), infers UI indicators and layout containers, traces data-flow into text widgets, and extracts Persian strings automatically.
+## Why Static AST + Data-Flow Analysis?
 
----
+Regex-based string extractors break on multi-line strings, string interpolation, non-UI keys/routes, and strings passed through custom wrapper widgets. This tool uses Dart's full `AnalysisContextCollection` type resolution to trace `String` values from fields, getters, and constructor parameters into UI text primitives.
 
-## 🌟 Key Highlights
+## Architecture (`lib/src/`)
 
-- **Dynamic UI Vocabulary Discovery:** Automatically identifies layout containers (`Column`, `Row`, `Card`, `Scaffold`, `ListTile`, custom tiles) without maintaining static lists.
-- **Data-Flow Tracking:** Analyzes how string parameters flow through custom domain widgets down to core text primitives (`Text`, `RichText`, `SelectableText`).
-- **Semantic Parameter Extraction:** Detects textual parameters (`title`, `label`, `message`, `cardTitle`, `doctorName`, etc.) through multi-factor structural evidence scoring.
-- **Root Screen Filtering:** Automatically excludes top-level navigation routes and app shells (`*Page`, `*Screen`, `*View`, `*App`) from atomic layout indicators.
-- **Safe Code Replacement:** Seamlessly replaces hardcoded strings with localized getters while preserving code formatting, comments, and AST validity.
-- **ARB & Diagnostics Generation:** Generates standardized Flutter ARB localization files along with comprehensive reports on dynamic strings and string locations.
+* **`analyzer/`:** `UiVocabularyAnalyzer`, `TypedEvidenceVisitor`, and `_DataFlowVisitor` propagate `Widget` inheritance across project classes and score evidence to distinguish UI text from internal identifiers or asset paths.
+* **`domain/models/`:** Core models (`UiVocabulary`, `StringLocation`, `ExtractionState`, `Replacement`, `ConcatenationAnalysis`).
+* **`infrastructure/`:** `extractor.dart`, `file_generator.dart`, and `source_replacer.dart` (performs offset-sorted reverse source rewriting with `.backup` safety copies).
+* **`application/` & `presentation/cli/`:** `LocalizationService` and `CliRunner` (`all`, `analyze-ui`, `extract`, `build`, `replace`, `append`, `analyze`, `help`).
 
----
-
-## 🏛️ Architecture Overview
-
-The tool operates in modular phases using Dart's official `analyzer` package:
-
-```mermaid
-flowchart TD
-    A[Target Dart Source Code] --> B[Phase 1: Dynamic AST Analysis]
-    B --> C[TypedEvidenceVisitor & ProjectRegistry]
-    C --> D[DataFlowVisitor]
-    D --> E[Inferred UI Vocabulary]
-    
-    E --> F[Phase 2: Persian String Extraction]
-    F --> G[Extract Persian String Literals & Interpolations]
-    
-    G --> H[Phase 3: ARB Generation]
-    H --> I[intl_fa.arb & Analysis Reports]
-    
-    G --> J[Phase 4: Source Code Replacement]
-    J --> K[Safe AST Source Code Rewriting]
-```
-
-### 1. AST Structural Inference
-Constructors and method calls are inspected at their call sites for structural arguments (`child`, `children`, `body`, `builder`, `appBar`, `home`, `leading`, `trailing`).
-
-### 2. Data-Flow Propagation
-When custom widgets receive string arguments in their constructors, the data-flow visitor tracks whether those arguments are forwarded to underlying text widgets inside the `build()` method. If so, the custom widget is promoted to a recognized text-bearing component.
-
-### 3. Multi-Factor Evidence Scoring
-Parameters are evaluated across positive structural usages (string literal frequencies, Dart type hints, UI build context) and negative penalties (non-string types, numeric identifiers, asset paths).
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- Dart SDK `>= 3.0.0 < 4.0.0`
-- Flutter SDK (for target Flutter applications)
-
-### Installation
-
-Activate the package globally using Dart pub:
+## Usage
 
 ```bash
-dart pub global activate --source git https://github.com/AmirrezaSedghamiz/Persian-Localization-Tool-For-Flutter.git
+dart pub get
+dart run bin/localize_persian.dart all --project /path/to/flutter_app
 ```
 
-Or run directly from the repository:
+## Known Limitations & Roadmap
 
-```bash
-dart run bin/localize_persian.dart <command> [options]
-```
-
----
-
-## 📖 CLI Commands & Usage
-
-```bash
-dart localize_persian.dart <command> [--path <target_project_path>]
-```
-
-| Command | Description |
-| :--- | :--- |
-| `all` | Executes the complete end-to-end workflow (Analyze → Extract → Build ARB → Replace Source). |
-| `analyze-ui` | Runs the dynamic AST analyzer and displays discovered UI indicators, text widgets, and parameters. |
-| `extract` | Dynamically infers vocabulary and extracts all Persian strings into memory and reports. |
-| `build` | Generates standardized `intl_fa.arb` localization files from extracted strings. |
-| `replace` | Replaces hardcoded Persian strings in the target source files with localization keys. |
-| `append` | Appends newly extracted strings to an existing ARB file without overwriting existing keys. |
-| `analyze` | Generates diagnostic metrics on string frequency, locations, and interpolation patterns. |
-| `help` | Displays usage instructions and available options. |
-
-### Examples
-
-#### Inspect discovered UI vocabulary:
-```bash
-dart localize_persian.dart analyze-ui --path /path/to/flutter_project
-```
-
-#### Run extraction only:
-```bash
-dart localize_persian.dart extract --path /path/to/flutter_project
-```
-
-#### Run complete automated localization:
-```bash
-dart localize_persian.dart all --path /path/to/flutter_project
-```
-
----
-
-## 📁 Project Structure
-
-```
-.
-├── bin/
-│   ├── localize_persian.dart          # Primary CLI executable entrypoint
-│   └── persian_string_locator.dart    # Codebase string auditor utility
-├── lib/
-│   ├── localize_persian.dart          # Public API library exports
-│   └── src/
-│       ├── analyzer/                  # AST evidence engine & UI vocabulary analyzer
-│       │   ├── models/                # Identifier & parameter evidence models
-│       │   ├── passes/                # AST traversal passes & data-flow visitors
-│       │   └── ui_vocabulary_analyzer.dart
-│       ├── application/               # Workflow orchestration service
-│       │   └── localization_service.dart
-│       ├── domain/                    # State & domain entity models
-│       ├── infrastructure/            # Extractors, ARB generators, and AST replacers
-│       ├── locator/                   # String audit & locator utility
-│       ├── presentation/              # CLI runner & argument parsing
-│       └── utils/                     # Persian string detection & normalization
-├── pubspec.yaml                       # Package configuration and dependencies
-└── README.md
-```
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+* `test` is declared in `pubspec.yaml`, but unit tests for the AST visitors and `SourceReplacer` still need to be added under `test/`.
+* A legacy entrypoint `localize_persian.dart` exists at the repository root alongside `bin/localize_persian.dart` and should be consolidated.
